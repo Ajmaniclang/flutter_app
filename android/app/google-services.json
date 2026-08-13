@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "780158595076",
+    "project_id": "loveradar-19627",
+    "storage_bucket": "loveradar-19627.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:780158595076:android:6e3d339fc4a6c35a32c551",
+        "android_client_info": {
+          "package_name": "com.example.flutter_demo_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB1FUnv8qhhUKacWPRR-0QEdKD1dqYxzUA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

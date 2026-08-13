@@ -1,0 +1,298 @@
+import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+class EditProfileScreen extends StatefulWidget {
+  const EditProfileScreen({super.key});
+
+  @override
+  State<EditProfileScreen> createState() => _EditProfileScreenState();
+}
+
+class _EditProfileScreenState extends State<EditProfileScreen> {
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _schoolController = TextEditingController();
+  final TextEditingController _photoUrlController = TextEditingController();
+  
+  bool _isLoading = true;
+  bool _isSaving = false;
+  String? _selectedPhotoUrl;
+
+  final Color primaryPurple = const Color(0xFF5A4FCF);
+  final Color secondaryPurple = const Color(0xFF8E86E3);
+  final Color inputBgColor = const Color(0xFFF3F2FA);
+  final Color textColor = const Color(0xFF352A85);
+
+  final List<String> _allInterests = ['Music', 'Sports', 'Art', 'Gaming', 'Film', 'Tech', 'Food', 'Travel'];
+  final Set<String> _selectedInterests = {};
+
+  final List<String> _presetAvatars = [
+    'https://api.dicebear.com/7.x/avataaars/png?seed=Felix',
+    'https://api.dicebear.com/7.x/avataaars/png?seed=Aneka',
+    'https://api.dicebear.com/7.x/avataaars/png?seed=Alexander',
+    'https://api.dicebear.com/7.x/avataaars/png?seed=Sophia',
+    'https://api.dicebear.com/7.x/bottts/png?seed=Zoe',
+    'https://api.dicebear.com/7.x/bottts/png?seed=Lucas',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCurrentUserData();
+  }
+
+  Future<void> _loadCurrentUserData() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      final doc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+      if (doc.exists && mounted) {
+        final data = doc.data()!;
+        setState(() {
+          _nameController.text = data['name'] ?? '';
+          _schoolController.text = data['school'] ?? '';
+          _selectedInterests.addAll(List<String>.from(data['interests'] ?? []));
+          _selectedPhotoUrl = data['photoUrl'];
+          _photoUrlController.text = _selectedPhotoUrl ?? '';
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _saveProfile() async {
+    if (_nameController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Name cannot be empty')));
+      return;
+    }
+
+    setState(() => _isSaving = true);
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    
+    try {
+      final finalPhotoUrl = _photoUrlController.text.trim().isNotEmpty 
+          ? _photoUrlController.text.trim() 
+          : _selectedPhotoUrl;
+
+      await FirebaseFirestore.instance.collection('users').doc(user.uid).update({
+        'name': _nameController.text.trim(),
+        'school': _schoolController.text.trim(),
+        'interests': _selectedInterests.toList(),
+        'photoUrl': finalPhotoUrl,
+      });
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile updated successfully!')));
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed to update profile: $e')));
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Widget _buildTextField(TextEditingController controller, String label, {String? hintText}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: TextStyle(fontWeight: FontWeight.bold, color: textColor)),
+        const SizedBox(height: 8),
+        Container(
+          decoration: BoxDecoration(
+            color: inputBgColor,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: primaryPurple.withOpacity(0.1)),
+          ),
+          child: TextField(
+            controller: controller,
+            style: TextStyle(color: textColor),
+            onChanged: (val) {
+              if (controller == _photoUrlController) {
+                setState(() {
+                  _selectedPhotoUrl = val.trim();
+                });
+              }
+            },
+            decoration: InputDecoration(
+              hintText: hintText,
+              hintStyle: TextStyle(color: secondaryPurple.withOpacity(0.5)),
+              border: InputBorder.none,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        backgroundColor: primaryPurple,
+        elevation: 0,
+        title: const Text('Edit profile', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          onPressed: () => Navigator.pop(context),
+        ),
+      ),
+      body: _isLoading 
+          ? const Center(child: CircularProgressIndicator())
+          : SingleChildScrollView(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
+                children: [
+                  // Active Avatar Display
+                  Container(
+                    width: 100,
+                    height: 100,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: primaryPurple, width: 3),
+                      color: inputBgColor,
+                    ),
+                    child: ClipOval(
+                      child: (_selectedPhotoUrl != null && _selectedPhotoUrl!.isNotEmpty)
+                          ? Image.network(
+                              _selectedPhotoUrl!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Center(
+                                child: Icon(Icons.person, size: 50, color: primaryPurple),
+                              ),
+                            )
+                          : Center(
+                              child: Text(
+                                _nameController.text.isNotEmpty
+                                    ? _nameController.text.substring(0, 2).toUpperCase()
+                                    : '?',
+                                style: TextStyle(
+                                  fontSize: 32,
+                                  fontWeight: FontWeight.bold,
+                                  color: primaryPurple,
+                                ),
+                              ),
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  
+                  Text(
+                    'Choose an Avatar',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: textColor),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // 6 Preset Avatars Grid
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: _presetAvatars.map((url) {
+                      final isSelected = _selectedPhotoUrl == url;
+                      return GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _selectedPhotoUrl = url;
+                            _photoUrlController.text = url;
+                          });
+                        },
+                        child: Container(
+                          width: 60,
+                          height: 60,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: isSelected ? primaryPurple : Colors.transparent,
+                              width: 3,
+                            ),
+                            boxShadow: [
+                              BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 4),
+                            ],
+                          ),
+                          child: ClipOval(
+                            child: Image.network(
+                              url,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const Icon(Icons.person),
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+
+                  const SizedBox(height: 24),
+
+                  _buildTextField(_nameController, 'Full Name'),
+                  _buildTextField(_schoolController, 'School / Course'),
+                  _buildTextField(
+                    _photoUrlController, 
+                    'Custom Image URL (Optional)', 
+                    hintText: 'https://example.com/avatar.png'
+                  ),
+                  
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Interests', style: TextStyle(fontWeight: FontWeight.bold, color: textColor)),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8.0,
+                    runSpacing: 8.0,
+                    children: _allInterests.map((interest) {
+                      final isSelected = _selectedInterests.contains(interest);
+                      return GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            if (isSelected) {
+                              _selectedInterests.remove(interest);
+                            } else {
+                              _selectedInterests.add(interest);
+                            }
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: isSelected ? primaryPurple : Colors.white,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: isSelected ? primaryPurple : primaryPurple.withOpacity(0.2)),
+                          ),
+                          child: Text(
+                            interest,
+                            style: TextStyle(
+                              color: isSelected ? Colors.white : textColor,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+
+                  const SizedBox(height: 48),
+
+                  SizedBox(
+                    width: double.infinity,
+                    height: 56,
+                    child: ElevatedButton(
+                      onPressed: _isSaving ? null : _saveProfile,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: primaryPurple,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        elevation: 0,
+                      ),
+                      child: _isSaving 
+                        ? const CircularProgressIndicator(color: Colors.white)
+                        : const Text('Save Changes', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
+}
