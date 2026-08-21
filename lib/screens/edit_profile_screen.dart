@@ -160,7 +160,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           ? Image.network(
                               _selectedPhotoUrl!,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Center(
+                              errorBuilder: (_, __, _) => Center(
                                 child: Icon(Icons.person, size: 50, color: primaryPurple),
                               ),
                             )
@@ -216,7 +216,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             child: Image.network(
                               url,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => const Icon(Icons.person),
+                              errorBuilder: (_, __, _) => const Icon(Icons.person),
                             ),
                           ),
                         ),

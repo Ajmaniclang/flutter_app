@@ -178,7 +178,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   Switch(
                     value: _isVisible,
                     onChanged: _toggleVisibility,
-                    activeColor: primaryPurple,
+                    activeThumbColor: primaryPurple,
                   ),
                 ],
               ),
@@ -211,7 +211,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         themeNotifier.value = isDark ? ThemeMode.dark : ThemeMode.light;
                       });
                     },
-                    activeColor: primaryPurple,
+                    activeThumbColor: primaryPurple,
                   ),
                 ],
               ),
@@ -248,6 +248,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               height: 56,
               child: OutlinedButton.icon(
                 onPressed: () async {
+                  final nav = Navigator.of(context);
                   final confirm = await showDialog<bool>(
                     context: context,
                     builder: (ctx) => AlertDialog(
@@ -269,8 +270,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   );
                   if (confirm == true) {
                     await FirebaseAuth.instance.signOut();
-                    if (!mounted) return;
-                    Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const LoginScreen()), (r) => false);
+                    nav.pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginScreen()), (r) => false);
                   }
                 },
                 icon: const Icon(Icons.logout, color: Colors.redAccent),
