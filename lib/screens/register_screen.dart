@@ -57,6 +57,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         'email': _emailController.text.trim(),
         'interests': _selectedInterests.toList(),
         'isVisible': true,
+        'role': 'student',
         'school': 'Trimex Colleges - CS Student',
         'createdAt': FieldValue.serverTimestamp(),
       });
@@ -83,7 +84,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       decoration: BoxDecoration(
         color: inputBgColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: primaryPurple.withOpacity(0.1)),
+        border: Border.all(color: primaryPurple.withValues(alpha: 0.1)),
       ),
       child: TextField(
         controller: controller,
@@ -91,7 +92,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         style: TextStyle(color: textColor, fontSize: 16),
         decoration: InputDecoration(
           hintText: hintText,
-          hintStyle: TextStyle(color: secondaryPurple.withOpacity(0.6)),
+          hintStyle: TextStyle(color: secondaryPurple.withValues(alpha: 0.6)),
           border: InputBorder.none,
           contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         ),
@@ -154,7 +155,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     height: 90,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      border: Border.all(color: primaryPurple.withOpacity(0.3), width: 2, style: BorderStyle.solid),
+                      border: Border.all(color: primaryPurple.withValues(alpha: 0.3), width: 2, style: BorderStyle.solid),
                       color: inputBgColor,
                     ),
                     child: Icon(Icons.person_outline, size: 45, color: secondaryPurple),
@@ -194,7 +195,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           decoration: BoxDecoration(
                             color: isSelected ? primaryPurple : Colors.white,
                             borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: isSelected ? primaryPurple : primaryPurple.withOpacity(0.2)),
+                            border: Border.all(color: isSelected ? primaryPurple : primaryPurple.withValues(alpha: 0.2)),
                           ),
                           child: Text(
                             interest,
