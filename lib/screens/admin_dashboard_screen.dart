@@ -269,7 +269,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
             ),
             Expanded(
               child: StreamBuilder<QuerySnapshot>(
-                stream: FirebaseFirestore.instance.collection('users').where('role', isNotEqualTo: 'admin').snapshots(),
+                stream: FirebaseFirestore.instance.collection('users').snapshots(),
                 builder: (context, snapshot) {
                   if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
                   if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
@@ -280,8 +280,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                     ]));
                   }
                   final docs = snapshot.data!.docs.where((doc) {
-                    if (_searchQuery.isEmpty) return true;
                     final d = doc.data() as Map<String, dynamic>;
+                    if (d['role'] == 'admin') return false;
+                    if (_searchQuery.isEmpty) return true;
                     return (d['name'] ?? '').toString().toLowerCase().contains(_searchQuery) || (d['email'] ?? '').toString().toLowerCase().contains(_searchQuery);
                   }).toList();
 
