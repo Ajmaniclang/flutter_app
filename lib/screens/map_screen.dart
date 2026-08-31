@@ -105,8 +105,15 @@ class _MapScreenState extends State<MapScreen> {
         if (mounted) setState(() => _isLoadingMap = false);
         return;
       }
-      
-      final List<String> myInterests = List<String>.from(myDoc.data()?['interests'] ?? []);
+      final myData = myDoc.data()!;
+      final List<String> myInterests = List<String>.from(myData['interests'] ?? []);
+
+      // Load discovery settings
+      final settings = myData['discoverySettings'] as Map<String, dynamic>?;
+      final double maxDistanceKm = (settings?['maxDistanceKm'] ?? 50.0).toDouble();
+      final int minAge = (settings?['minAge'] ?? 18).toInt();
+      final int maxAge = (settings?['maxAge'] ?? 60).toInt();
+      final String genderPref = settings?['genderPreference'] ?? 'Everyone';
 
       final querySnapshot = await FirebaseFirestore.instance
           .collection('users')
@@ -119,6 +126,21 @@ class _MapScreenState extends State<MapScreen> {
         if (doc.id == user.uid) continue;
 
         final data = doc.data();
+
+        // Gender filter
+        if (genderPref != 'Everyone') {
+          final theirGender = data['gender'] ?? '';
+          if (genderPref == 'Women' && theirGender != 'Female') continue;
+          if (genderPref == 'Men' && theirGender != 'Male') continue;
+        }
+
+        // Age filter
+        final theirAge = data['age'];
+        if (theirAge != null) {
+          final age = (theirAge is int) ? theirAge : int.tryParse(theirAge.toString()) ?? 0;
+          if (age < minAge || age > maxAge) continue;
+        }
+
         final List<String> theirInterests = List<String>.from(data['interests'] ?? []);
         final shared = myInterests.toSet().intersection(theirInterests.toSet());
         
@@ -134,6 +156,9 @@ class _MapScreenState extends State<MapScreen> {
               theirLat as double,
               theirLon as double,
             );
+
+            // Distance filter (convert km to meters)
+            if (distanceInMeters > maxDistanceKm * 1000) continue;
           }
 
           // Use the stable hash code of the document ID to give each user a fixed angle/slice on the radar
