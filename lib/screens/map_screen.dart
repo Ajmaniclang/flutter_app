@@ -4,14 +4,16 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:geolocator/geolocator.dart';
 
+import 'dart:async';
+
 class MapScreen extends StatefulWidget {
   const MapScreen({super.key});
 
   @override
-  State<MapScreen> createState() => _MapScreenState();
+  State<MapScreen> createState() => MapScreenState();
 }
 
-class _MapScreenState extends State<MapScreen> {
+class MapScreenState extends State<MapScreen> {
   final Color primaryPurple = const Color(0xFF5A4FCF);
   final Color secondaryPurple = const Color(0xFF8E86E3);
 
@@ -19,6 +21,7 @@ class _MapScreenState extends State<MapScreen> {
   List<Map<String, dynamic>> _matchedUsers = [];
   Position? _myPosition;
   String? _selectedFilter; // null means 'All'
+  StreamSubscription<DocumentSnapshot>? _userSubscription;
 
   List<Map<String, dynamic>> get _filteredUsers {
     if (_selectedFilter == null) return _matchedUsers;
@@ -40,6 +43,36 @@ class _MapScreenState extends State<MapScreen> {
   void initState() {
     super.initState();
     _updateUserLocationAndFetch();
+    _listenToUserChanges();
+  }
+
+  @override
+  void dispose() {
+    _userSubscription?.cancel();
+    super.dispose();
+  }
+
+  void _listenToUserChanges() {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    _userSubscription = FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .snapshots()
+        .listen((snapshot) {
+      if (snapshot.exists && mounted) {
+        // Trigger a fresh radar calculation whenever user doc changes (interests, discoverySettings, etc.)
+        _fetchRadarData();
+      }
+    }, onError: (e) {
+      debugPrint('Error listening to user doc: $e');
+    });
+  }
+
+  /// Public method callable from parent (e.g. MainLayout on tab tap)
+  Future<void> refreshRadar() async {
+    await _updateUserLocationAndFetch();
   }
 
   Future<Position?> _determinePosition() async {
@@ -178,6 +211,10 @@ class _MapScreenState extends State<MapScreen> {
       if (mounted) {
         setState(() {
           _matchedUsers = matches;
+          // If previous filter is no longer in the shared interests, reset to All
+          if (_selectedFilter != null && !_allSharedInterests.contains(_selectedFilter)) {
+            _selectedFilter = null;
+          }
           _isLoadingMap = false;
         });
       }
@@ -337,16 +374,29 @@ class _MapScreenState extends State<MapScreen> {
                         'Nearby',
                         style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: primaryPurple),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: primaryPurple.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          '${_filteredUsers.length} nearby',
-                          style: TextStyle(color: primaryPurple, fontWeight: FontWeight.bold),
-                        ),
+                      Row(
+                        children: [
+                          IconButton(
+                            icon: Icon(Icons.refresh_rounded, color: primaryPurple),
+                            tooltip: 'Refresh radar',
+                            onPressed: () async {
+                              setState(() => _isLoadingMap = true);
+                              await _updateUserLocationAndFetch();
+                            },
+                          ),
+                          const SizedBox(width: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: primaryPurple.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              '${_filteredUsers.length} nearby',
+                              style: TextStyle(color: primaryPurple, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),

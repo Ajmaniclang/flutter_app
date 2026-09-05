@@ -16,14 +16,18 @@ class _MainLayoutState extends State<MainLayout> {
   final Color primaryPurple = const Color(0xFF5A4FCF);
 
   int _selectedIndex = 0;
+  final GlobalKey<MapScreenState> _mapKey = GlobalKey<MapScreenState>();
 
-  final List<Widget> _screens = [
-    const MapScreen(),
+  late final List<Widget> _screens = [
+    MapScreen(key: _mapKey),
     const ProfileScreen(),
     const InboxScreen(),
   ];
 
   void _onItemTapped(int index) {
+    if (index == 0 && _selectedIndex != 0) {
+      _mapKey.currentState?.refreshRadar();
+    }
     setState(() {
       _selectedIndex = index;
     });
