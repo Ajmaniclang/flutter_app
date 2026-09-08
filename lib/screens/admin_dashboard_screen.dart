@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'login_screen.dart';
+import 'edit_profile_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -236,7 +237,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
           const SizedBox(width: 10),
           const Text('LoveRadar Panel', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
         ]),
-        actions: [IconButton(icon: const Icon(Icons.logout, color: Colors.white), tooltip: 'Log out', onPressed: _logout)],
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.account_circle_outlined, color: Colors.white),
+            tooltip: 'Admin Profile',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const EditProfileScreen()),
+              );
+            },
+          ),
+          IconButton(icon: const Icon(Icons.logout, color: Colors.white), tooltip: 'Log out', onPressed: _logout),
+        ],
         bottom: TabBar(
           controller: _tabController,
           indicatorColor: adminGold,

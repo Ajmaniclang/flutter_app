@@ -16,6 +16,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   
   bool _isLoading = true;
   bool _isSaving = false;
+  bool _isAdmin = false;
   String? _selectedPhotoUrl;
 
   final Color primaryPurple = const Color(0xFF5A4FCF);
@@ -48,6 +49,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       if (doc.exists && mounted) {
         final data = doc.data()!;
         setState(() {
+          _isAdmin = (data['role'] == 'admin');
           _nameController.text = data['name'] ?? '';
           _schoolController.text = data['school'] ?? '';
           _selectedInterests.addAll(List<String>.from(data['interests'] ?? []));
@@ -134,7 +136,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       appBar: AppBar(
         backgroundColor: primaryPurple,
         elevation: 0,
-        title: const Text('Edit profile', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        title: Text(_isAdmin ? 'Admin Profile' : 'Edit profile', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
           onPressed: () => Navigator.pop(context),
@@ -143,50 +145,42 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       body: _isLoading 
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
-              padding: const EdgeInsets.all(24.0),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
               child: Column(
                 children: [
-                  // Active Avatar Display
-                  Container(
-                    width: 100,
-                    height: 100,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: primaryPurple, width: 3),
-                      color: inputBgColor,
-                    ),
-                    child: ClipOval(
-                      child: (_selectedPhotoUrl != null && _selectedPhotoUrl!.isNotEmpty)
-                          ? Image.network(
-                              _selectedPhotoUrl!,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, _) => Center(
-                                child: Icon(Icons.person, size: 50, color: primaryPurple),
-                              ),
-                            )
-                          : Center(
-                              child: Text(
-                                _nameController.text.isNotEmpty
-                                    ? _nameController.text.substring(0, 2).toUpperCase()
-                                    : '?',
-                                style: TextStyle(
-                                  fontSize: 32,
-                                  fontWeight: FontWeight.bold,
-                                  color: primaryPurple,
-                                ),
-                              ),
-                            ),
+                  // Profile Photo Preview
+                  Center(
+                    child: Stack(
+                      children: [
+                        Container(
+                          width: 110,
+                          height: 110,
+                          decoration: BoxDecoration(
+                            color: inputBgColor,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: primaryPurple, width: 3),
+                          ),
+                          child: ClipOval(
+                            child: _selectedPhotoUrl != null && _selectedPhotoUrl!.isNotEmpty
+                                ? Image.network(
+                                    _selectedPhotoUrl!,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, _) => Icon(Icons.person, size: 60, color: primaryPurple),
+                                  )
+                                : Icon(Icons.person, size: 60, color: primaryPurple),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  
-                  Text(
-                    'Choose an Avatar',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: textColor),
+                  const SizedBox(height: 24),
+
+                  // Preset Avatars
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Choose Avatar', style: TextStyle(fontWeight: FontWeight.bold, color: textColor)),
                   ),
                   const SizedBox(height: 12),
-
-                  // 6 Preset Avatars Grid
                   Wrap(
                     spacing: 12,
                     runSpacing: 12,
@@ -226,54 +220,64 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
                   const SizedBox(height: 24),
 
-                  _buildTextField(_nameController, 'Full Name'),
-                  _buildTextField(_schoolController, 'School / Course'),
+                  _buildTextField(_nameController, _isAdmin ? 'Admin Name / Title' : 'Full Name'),
+                  _buildTextField(
+                    _schoolController, 
+                    _isAdmin ? 'Department / Role' : 'School / Course',
+                    hintText: _isAdmin ? 'e.g. IT Department, Campus Admin' : null,
+                  ),
                   _buildTextField(
                     _photoUrlController, 
                     'Custom Image URL (Optional)', 
                     hintText: 'https://example.com/avatar.png'
                   ),
                   
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text('Interests', style: TextStyle(fontWeight: FontWeight.bold, color: textColor)),
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8.0,
-                    runSpacing: 8.0,
-                    children: _allInterests.map((interest) {
-                      final isSelected = _selectedInterests.contains(interest);
-                      return GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            if (isSelected) {
-                              _selectedInterests.remove(interest);
-                            } else {
-                              _selectedInterests.add(interest);
-                            }
-                          });
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: isSelected ? primaryPurple : Colors.white,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: isSelected ? primaryPurple : primaryPurple.withOpacity(0.2)),
-                          ),
-                          child: Text(
-                            interest,
-                            style: TextStyle(
-                              color: isSelected ? Colors.white : textColor,
-                              fontWeight: FontWeight.bold,
+                  if (!_isAdmin) ...[
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text('Interests', style: TextStyle(fontWeight: FontWeight.bold, color: textColor)),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8.0,
+                      runSpacing: 8.0,
+                      children: _allInterests.map((interest) {
+                        final isSelected = _selectedInterests.contains(interest);
+                        return GestureDetector(
+                          onTap: () {
+                            setState(() {
+                              if (isSelected) {
+                                _selectedInterests.remove(interest);
+                              } else {
+                                _selectedInterests.add(interest);
+                              }
+                            });
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: isSelected ? primaryPurple : inputBgColor,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: isSelected ? primaryPurple : Colors.transparent,
+                              ),
+                            ),
+                            child: Text(
+                              interest,
+                              style: TextStyle(
+                                color: isSelected ? Colors.white : textColor,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
                             ),
                           ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-
-                  const SizedBox(height: 48),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 32),
+                  ] else ...[
+                    const SizedBox(height: 16),
+                  ],
 
                   SizedBox(
                     width: double.infinity,

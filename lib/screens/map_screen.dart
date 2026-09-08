@@ -160,6 +160,9 @@ class MapScreenState extends State<MapScreen> {
 
         final data = doc.data();
 
+        // Exclude administrators from radar discovery
+        if (data['role'] == 'admin') continue;
+
         // Gender filter
         if (genderPref != 'Everyone') {
           final theirGender = data['gender'] ?? '';
