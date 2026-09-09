@@ -7,7 +7,9 @@ import 'package:geolocator/geolocator.dart';
 import 'dart:async';
 
 class MapScreen extends StatefulWidget {
-  const MapScreen({super.key});
+  final void Function(Map<String, dynamic> match)? onNewMatchDetected;
+
+  const MapScreen({super.key, this.onNewMatchDetected});
 
   @override
   State<MapScreen> createState() => MapScreenState();
@@ -19,6 +21,7 @@ class MapScreenState extends State<MapScreen> {
 
   bool _isLoadingMap = true;
   List<Map<String, dynamic>> _matchedUsers = [];
+  final Set<String> _notifiedMatchIds = {};
   Position? _myPosition;
   String? _selectedFilter; // null means 'All'
   StreamSubscription<DocumentSnapshot>? _userSubscription;
@@ -212,6 +215,15 @@ class MapScreenState extends State<MapScreen> {
       }
 
       if (mounted) {
+        // Detect any new matches that haven't been notified in this session yet
+        for (final m in matches) {
+          final id = m['id'] as String;
+          if (!_notifiedMatchIds.contains(id)) {
+            _notifiedMatchIds.add(id);
+            widget.onNewMatchDetected?.call(m);
+          }
+        }
+
         setState(() {
           _matchedUsers = matches;
           // If previous filter is no longer in the shared interests, reset to All
