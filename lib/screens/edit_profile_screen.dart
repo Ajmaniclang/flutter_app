@@ -18,6 +18,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   bool _isSaving = false;
   bool _isAdmin = false;
   String? _selectedPhotoUrl;
+  String _selectedGender = 'Male';
 
   final Color primaryPurple = const Color(0xFF5A4FCF);
   final Color secondaryPurple = const Color(0xFF8E86E3);
@@ -52,6 +53,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           _isAdmin = (data['role'] == 'admin');
           _nameController.text = data['name'] ?? '';
           _schoolController.text = data['school'] ?? '';
+          _selectedGender = data['gender'] ?? 'Male';
           _selectedInterests.addAll(List<String>.from(data['interests'] ?? []));
           _selectedPhotoUrl = data['photoUrl'];
           _photoUrlController.text = _selectedPhotoUrl ?? '';
@@ -79,6 +81,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       await FirebaseFirestore.instance.collection('users').doc(user.uid).update({
         'name': _nameController.text.trim(),
         'school': _schoolController.text.trim(),
+        'gender': _selectedGender,
         'interests': _selectedInterests.toList(),
         'photoUrl': finalPhotoUrl,
       });
@@ -231,8 +234,88 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     'Custom Image URL (Optional)', 
                     hintText: 'https://example.com/avatar.png'
                   ),
-                  
+
                   if (!_isAdmin) ...[
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text('Gender', style: TextStyle(fontWeight: FontWeight.bold, color: textColor)),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: () => setState(() => _selectedGender = 'Male'),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              decoration: BoxDecoration(
+                                color: _selectedGender == 'Male' ? primaryPurple : inputBgColor,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: _selectedGender == 'Male' ? primaryPurple : primaryPurple.withValues(alpha: 0.1),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.male,
+                                    color: _selectedGender == 'Male' ? Colors.white : textColor,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'Male',
+                                    style: TextStyle(
+                                      color: _selectedGender == 'Male' ? Colors.white : textColor,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 15,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: () => setState(() => _selectedGender = 'Female'),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              decoration: BoxDecoration(
+                                color: _selectedGender == 'Female' ? primaryPurple : inputBgColor,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: _selectedGender == 'Female' ? primaryPurple : primaryPurple.withValues(alpha: 0.1),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.female,
+                                    color: _selectedGender == 'Female' ? Colors.white : textColor,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'Female',
+                                    style: TextStyle(
+                                      color: _selectedGender == 'Female' ? Colors.white : textColor,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 15,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+
                     Align(
                       alignment: Alignment.centerLeft,
                       child: Text('Interests', style: TextStyle(fontWeight: FontWeight.bold, color: textColor)),
