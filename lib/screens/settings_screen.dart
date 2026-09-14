@@ -18,7 +18,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   // Discovery Filters
   double _maxDistanceKm = 10.0;
-  RangeValues _ageRange = const RangeValues(18, 30);
   String _genderPreference = 'Everyone'; // Everyone, Women, Men
   
   // Notification Toggles
@@ -43,10 +42,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (settings != null) {
           setState(() {
             _maxDistanceKm = (settings['maxDistanceKm'] ?? 10.0).toDouble();
-            _ageRange = RangeValues(
-              (settings['minAge'] ?? 18).toDouble(),
-              (settings['maxAge'] ?? 30).toDouble(),
-            );
             _genderPreference = settings['genderPreference'] ?? 'Everyone';
             _matchNotifications = settings['matchNotifications'] ?? true;
             _messageNotifications = settings['messageNotifications'] ?? true;
@@ -71,8 +66,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await FirebaseFirestore.instance.collection('users').doc(user.uid).update({
         'discoverySettings': {
           'maxDistanceKm': _maxDistanceKm,
-          'minAge': _ageRange.start.round(),
-          'maxAge': _ageRange.end.round(),
           'genderPreference': _genderPreference,
           'matchNotifications': _matchNotifications,
           'messageNotifications': _messageNotifications,
@@ -189,63 +182,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     children: [
                       Text('1 km', style: TextStyle(color: secondaryPurple, fontSize: 11)),
                       Text('50 km', style: TextStyle(color: secondaryPurple, fontSize: 11)),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // ---- AGE RANGE ----
-            _sectionHeader('Age Range', Icons.cake_outlined, textColor),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: cardColor,
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('Preferred Age', style: TextStyle(color: textColor, fontSize: 15, fontWeight: FontWeight.w600)),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: primaryPurple.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Text(
-                          '${_ageRange.start.round()} - ${_ageRange.end.round()}',
-                          style: TextStyle(color: primaryPurple, fontWeight: FontWeight.bold, fontSize: 14),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  SliderTheme(
-                    data: SliderThemeData(
-                      activeTrackColor: primaryPurple,
-                      inactiveTrackColor: primaryPurple.withValues(alpha: 0.15),
-                      thumbColor: primaryPurple,
-                      overlayColor: primaryPurple.withValues(alpha: 0.1),
-                      trackHeight: 5,
-                    ),
-                    child: RangeSlider(
-                      min: 18,
-                      max: 60,
-                      divisions: 42,
-                      values: _ageRange,
-                      onChanged: (val) => setState(() => _ageRange = val),
-                    ),
-                  ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('18', style: TextStyle(color: secondaryPurple, fontSize: 11)),
-                      Text('60', style: TextStyle(color: secondaryPurple, fontSize: 11)),
                     ],
                   ),
                 ],

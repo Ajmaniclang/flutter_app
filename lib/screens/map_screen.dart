@@ -147,8 +147,6 @@ class MapScreenState extends State<MapScreen> {
       // Load discovery settings
       final settings = myData['discoverySettings'] as Map<String, dynamic>?;
       final double maxDistanceKm = (settings?['maxDistanceKm'] ?? 50.0).toDouble();
-      final int minAge = (settings?['minAge'] ?? 18).toInt();
-      final int maxAge = (settings?['maxAge'] ?? 60).toInt();
       final String genderPref = settings?['genderPreference'] ?? 'Everyone';
 
       final querySnapshot = await FirebaseFirestore.instance
@@ -171,13 +169,6 @@ class MapScreenState extends State<MapScreen> {
           final theirGender = data['gender'] ?? '';
           if (genderPref == 'Women' && theirGender != 'Female') continue;
           if (genderPref == 'Men' && theirGender != 'Male') continue;
-        }
-
-        // Age filter
-        final theirAge = data['age'];
-        if (theirAge != null) {
-          final age = (theirAge is int) ? theirAge : int.tryParse(theirAge.toString()) ?? 0;
-          if (age < minAge || age > maxAge) continue;
         }
 
         final List<String> theirInterests = List<String>.from(data['interests'] ?? []);
