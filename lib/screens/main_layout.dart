@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'map_screen.dart';
 import 'profile_screen.dart';
 import 'inbox_screen.dart';
+import 'chat_screen.dart';
 import '../widgets/in_app_notification_banner.dart';
 
 class MainLayout extends StatefulWidget {
@@ -22,7 +23,10 @@ class _MainLayoutState extends State<MainLayout> {
 
   InAppNotificationItem? _activeNotification;
   final Set<String> _seenRequestIds = {};
+  final Map<String, String> _lastKnownChatMessages = {};
+  bool _isInitialChatLoad = true;
   StreamSubscription<QuerySnapshot>? _requestSub;
+  StreamSubscription<QuerySnapshot>? _chatSub;
 
   late final List<Widget> _screens = [
     MapScreen(
@@ -37,12 +41,82 @@ class _MainLayoutState extends State<MainLayout> {
   void initState() {
     super.initState();
     _listenForIncomingRequests();
+    _listenForIncomingMessages();
   }
 
   @override
   void dispose() {
     _requestSub?.cancel();
+    _chatSub?.cancel();
     super.dispose();
+  }
+
+  void _listenForIncomingMessages() {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    _chatSub = FirebaseFirestore.instance
+        .collection('chats')
+        .where('participants', arrayContains: user.uid)
+        .snapshots()
+        .listen((snapshot) {
+      for (final doc in snapshot.docs) {
+        final data = doc.data();
+        final lastMessage = (data['lastMessage'] ?? '').toString();
+        final chatId = doc.id;
+
+        // Skip placeholder welcome message
+        if (lastMessage == 'You matched! Say hi 👋' || lastMessage.isEmpty) {
+          _lastKnownChatMessages[chatId] = lastMessage;
+          continue;
+        }
+
+        // Check if message is new
+        final prevMessage = _lastKnownChatMessages[chatId];
+        _lastKnownChatMessages[chatId] = lastMessage;
+
+        // On first stream load, populate cache without triggering alerts for old messages
+        if (_isInitialChatLoad) continue;
+
+        if (prevMessage != null && prevMessage != lastMessage) {
+          // Resolve partner name
+          final namesMap = data['participantNames'] as Map<String, dynamic>?;
+          String senderName = 'Match';
+          if (namesMap != null) {
+            namesMap.forEach((uid, name) {
+              if (uid != user.uid) {
+                senderName = name.toString();
+              }
+            });
+          }
+
+          _triggerNotification(
+            InAppNotificationItem(
+              id: 'chat_${chatId}_${DateTime.now().millisecondsSinceEpoch}',
+              title: '💬 New message from $senderName',
+              body: lastMessage,
+              icon: Icons.chat_bubble_rounded,
+              accentColor: const Color(0xFF00B4D8),
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ChatScreen(
+                      chatId: chatId,
+                      partnerName: senderName,
+                    ),
+                  ),
+                );
+              },
+            ),
+          );
+        }
+      }
+
+      if (_isInitialChatLoad) {
+        _isInitialChatLoad = false;
+      }
+    });
   }
 
   void _listenForIncomingRequests() {
