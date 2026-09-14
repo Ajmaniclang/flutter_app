@@ -197,6 +197,7 @@ class MapScreenState extends State<MapScreen> {
           matches.add({
             'id': doc.id,
             'name': data['name'] ?? 'Unknown',
+            'gender': data['gender'] ?? 'Not specified',
             'sharedInterests': shared.toList(),
             'distance': distanceInMeters,
             'angle': angle,
@@ -318,9 +319,51 @@ class MapScreenState extends State<MapScreen> {
               const SizedBox(height: 20),
               Text(match['name'], style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: primaryPurple)),
               const SizedBox(height: 8),
-              Text(
-                distanceText,
-                style: TextStyle(fontSize: 16, color: secondaryPurple, fontWeight: FontWeight.bold),
+
+              // Gender & Distance Row
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (match['gender'] != null && match['gender'] != 'Not specified') ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: match['gender'] == 'Female'
+                            ? const Color(0xFFFFE4EC)
+                            : const Color(0xFFE3F2FD),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            match['gender'] == 'Female' ? Icons.female : Icons.male,
+                            size: 16,
+                            color: match['gender'] == 'Female'
+                                ? const Color(0xFFE91E63)
+                                : const Color(0xFF1976D2),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            match['gender'],
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: match['gender'] == 'Female'
+                                  ? const Color(0xFFE91E63)
+                                  : const Color(0xFF1976D2),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  Text(
+                    distanceText,
+                    style: TextStyle(fontSize: 15, color: secondaryPurple, fontWeight: FontWeight.bold),
+                  ),
+                ],
               ),
               const SizedBox(height: 16),
               Wrap(
