@@ -6,6 +6,8 @@ import 'map_screen.dart';
 import 'profile_screen.dart';
 import 'inbox_screen.dart';
 import 'chat_screen.dart';
+import 'video_call_screen.dart';
+import 'login_screen.dart';
 import '../widgets/in_app_notification_banner.dart';
 
 class MainLayout extends StatefulWidget {
@@ -27,6 +29,9 @@ class _MainLayoutState extends State<MainLayout> {
   bool _isInitialChatLoad = true;
   StreamSubscription<QuerySnapshot>? _requestSub;
   StreamSubscription<QuerySnapshot>? _chatSub;
+  StreamSubscription<QuerySnapshot>? _callSub;
+  StreamSubscription<DocumentSnapshot>? _accountStatusSub;
+  bool _isIncomingCallShowing = false;
 
   late final List<Widget> _screens = [
     MapScreen(
@@ -40,15 +45,54 @@ class _MainLayoutState extends State<MainLayout> {
   @override
   void initState() {
     super.initState();
+    _listenForAccountStatus();
     _listenForIncomingRequests();
     _listenForIncomingMessages();
+    _listenForIncomingCalls();
   }
 
   @override
   void dispose() {
+    _accountStatusSub?.cancel();
     _requestSub?.cancel();
     _chatSub?.cancel();
+    _callSub?.cancel();
     super.dispose();
+  }
+
+  void _listenForAccountStatus() {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    _accountStatusSub = FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .snapshots()
+        .listen((doc) {
+      if (!doc.exists) return;
+      final data = doc.data();
+      if (data != null && data['isSuspended'] == true) {
+        _accountStatusSub?.cancel();
+        _handleSuspendedAccount();
+      }
+    });
+  }
+
+  Future<void> _handleSuspendedAccount() async {
+    await FirebaseAuth.instance.signOut();
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (route) => false,
+    );
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Your account has been suspended by an administrator.'),
+        backgroundColor: Colors.red,
+        duration: Duration(seconds: 5),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   void _listenForIncomingMessages() {
@@ -79,7 +123,7 @@ class _MainLayoutState extends State<MainLayout> {
         if (_isInitialChatLoad) continue;
 
         if (prevMessage != null && prevMessage != lastMessage) {
-          // Resolve partner name
+          // Resolve partner name and UID
           final namesMap = data['participantNames'] as Map<String, dynamic>?;
           String senderName = 'Match';
           if (namesMap != null) {
@@ -89,6 +133,12 @@ class _MainLayoutState extends State<MainLayout> {
               }
             });
           }
+
+          final List<dynamic> participants = data['participants'] ?? [];
+          final String senderUid = participants.firstWhere(
+            (id) => id.toString().trim() != user.uid.trim(),
+            orElse: () => '',
+          ).toString();
 
           _triggerNotification(
             InAppNotificationItem(
@@ -104,6 +154,7 @@ class _MainLayoutState extends State<MainLayout> {
                     builder: (_) => ChatScreen(
                       chatId: chatId,
                       partnerName: senderName,
+                      partnerUid: senderUid,
                     ),
                   ),
                 );
@@ -116,6 +167,152 @@ class _MainLayoutState extends State<MainLayout> {
       if (_isInitialChatLoad) {
         _isInitialChatLoad = false;
       }
+    });
+  }
+
+  // ── Incoming Call Listener ────────────────────────────────────────────────
+  void _listenForIncomingCalls() {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    _callSub = FirebaseFirestore.instance
+        .collection('call_invitations')
+        .where('calleeId', isEqualTo: user.uid)
+        .where('status', isEqualTo: 'ringing')
+        .snapshots()
+        .listen((snapshot) {
+      if (snapshot.docs.isEmpty) return;
+      if (_isIncomingCallShowing) return;
+
+      final doc = snapshot.docs.first;
+      final data = doc.data();
+      final callId = data['callId'] as String? ?? doc.id;
+      final callerName = data['callerName'] as String? ?? 'Someone';
+      final callDocId = doc.id;
+
+      _isIncomingCallShowing = true;
+      _showIncomingCallDialog(callDocId, callId, callerName);
+    });
+  }
+
+  void _showIncomingCallDialog(String callDocId, String callId, String callerName) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) {
+        return PopScope(
+          canPop: false,
+          child: Dialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+            backgroundColor: const Color(0xFF1A1540),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 28),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Pulsing avatar
+                  Container(
+                    width: 90,
+                    height: 90,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF5A4FCF), Color(0xFF8E86E3)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF5A4FCF).withOpacity(0.5),
+                          blurRadius: 20,
+                          spreadRadius: 4,
+                        ),
+                      ],
+                    ),
+                    child: const Icon(Icons.videocam_rounded, color: Colors.white, size: 40),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    callerName,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Incoming Video Call...',
+                    style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 14),
+                  ),
+                  const SizedBox(height: 32),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      // Decline button
+                      GestureDetector(
+                        onTap: () async {
+                          await FirebaseFirestore.instance
+                              .collection('call_invitations')
+                              .doc(callDocId)
+                              .update({'status': 'declined'});
+                          if (ctx.mounted) Navigator.pop(ctx);
+                          _isIncomingCallShowing = false;
+                        },
+                        child: Container(
+                          width: 64,
+                          height: 64,
+                          decoration: const BoxDecoration(
+                            color: Colors.redAccent,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.call_end_rounded, color: Colors.white, size: 28),
+                        ),
+                      ),
+                      // Accept button
+                      GestureDetector(
+                        onTap: () async {
+                          await FirebaseFirestore.instance
+                              .collection('call_invitations')
+                              .doc(callDocId)
+                              .update({'status': 'accepted'});
+                          if (ctx.mounted) Navigator.pop(ctx);
+                          _isIncomingCallShowing = false;
+                          final user = FirebaseAuth.instance.currentUser;
+                          if (!mounted || user == null) return;
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => VideoCallScreen(
+                                myUid: user.uid,
+                                myName: user.displayName ?? user.email ?? 'User',
+                                callId: callId,
+                                partnerName: callerName,
+                                callDocId: callDocId,
+                              ),
+                            ),
+                          );
+                        },
+                        child: Container(
+                          width: 64,
+                          height: 64,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF4CAF50),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.videocam_rounded, color: Colors.white, size: 28),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    ).then((_) {
+      _isIncomingCallShowing = false;
     });
   }
 

@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'register_screen.dart';
 import 'main_layout.dart';
 import 'admin_dashboard_screen.dart';
+import '../widgets/privacy_notice_dialog.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -43,7 +44,32 @@ class _LoginScreenState extends State<LoginScreen> {
 
       final uid = credential.user!.uid;
       final doc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
-      final role = doc.data()?['role'] ?? 'student';
+      final data = doc.data() ?? {};
+
+      // Check if account is suspended
+      if (data['isSuspended'] == true) {
+        await FirebaseAuth.instance.signOut();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('This account has been suspended by an administrator.'),
+            backgroundColor: Colors.red,
+            duration: Duration(seconds: 4),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
+
+      final role = data['role'] ?? 'student';
+
+      if (role != 'admin') {
+        // Automatically make user visible on the map upon logging in
+        await FirebaseFirestore.instance.collection('users').doc(uid).update({
+          'isVisible': true,
+          'lastActive': FieldValue.serverTimestamp(),
+        });
+      }
 
       if (!mounted) return;
       if (role == 'admin') {
@@ -193,8 +219,25 @@ class _LoginScreenState extends State<LoginScreen> {
                     width: double.infinity,
                     height: 56,
                     child: OutlinedButton(
-                      onPressed: () {
-                        Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterScreen()));
+                      onPressed: () async {
+                        final agreed = await PrivacyNoticeDialog.show(context);
+                        if (!context.mounted) return;
+                        if (agreed) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const RegisterScreen(privacyAccepted: true),
+                            ),
+                          );
+                        } else {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('You must agree to the Data Privacy Notice to create an account.'),
+                              backgroundColor: Colors.redAccent,
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        }
                       },
                       style: OutlinedButton.styleFrom(
                         side: BorderSide(color: primaryPurple, width: 2),

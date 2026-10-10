@@ -61,10 +61,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
   }
 
   Future<void> _toggleSuspend(String uid, bool currentlySuspended) async {
-    await FirebaseFirestore.instance.collection('users').doc(uid).update({'isSuspended': !currentlySuspended});
+    final willBeSuspended = !currentlySuspended;
+    await FirebaseFirestore.instance.collection('users').doc(uid).update({
+      'isSuspended': willBeSuspended,
+      if (willBeSuspended) 'isVisible': false,
+    });
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(currentlySuspended ? 'User restored.' : 'User suspended.'),
+      content: Text(currentlySuspended ? 'User restored.' : 'User suspended and hidden from radar.'),
       backgroundColor: currentlySuspended ? successGreen : dangerRed,
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -96,6 +100,64 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
         backgroundColor: dangerRed,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ));
+    }
+  }
+
+  /// One-time cleanup: sets isVisible = false for every user account.
+  /// Accounts will become visible again when they actively log in.
+  Future<void> _resetAllVisibility() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Reset Map Visibility', style: TextStyle(fontWeight: FontWeight.bold)),
+        content: const Text(
+          'This will hide ALL users from the map.\n\nUsers will reappear automatically when they log in again. Continue?',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF5A4FCF), foregroundColor: Colors.white),
+            child: const Text('Reset'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+
+    // Show loading
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('Resetting visibility...'),
+      duration: Duration(seconds: 10),
+      behavior: SnackBarBehavior.floating,
+    ));
+
+    try {
+      final snapshot = await FirebaseFirestore.instance.collection('users').get();
+      final batch = FirebaseFirestore.instance.batch();
+      for (final doc in snapshot.docs) {
+        batch.update(doc.reference, {'isVisible': false});
+      }
+      await batch.commit();
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).clearSnackBars();
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Done! ${snapshot.docs.length} accounts hidden from map.'),
+        backgroundColor: successGreen,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).clearSnackBars();
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Error: $e'),
+        backgroundColor: dangerRed,
+        behavior: SnackBarBehavior.floating,
       ));
     }
   }
@@ -238,6 +300,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
           const Text('LoveRadar Panel', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
         ]),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.cleaning_services_rounded, color: Colors.white),
+            tooltip: 'Reset Map Visibility',
+            onPressed: _resetAllVisibility,
+          ),
           IconButton(
             icon: const Icon(Icons.account_circle_outlined, color: Colors.white),
             tooltip: 'Admin Profile',

@@ -2,15 +2,42 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'main_layout.dart';
+import '../widgets/privacy_notice_dialog.dart';
 
 class RegisterScreen extends StatefulWidget {
-  const RegisterScreen({super.key});
+  final bool privacyAccepted;
+
+  const RegisterScreen({super.key, this.privacyAccepted = false});
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
+  late bool _isPrivacyAgreed = widget.privacyAccepted;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_isPrivacyAgreed) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        final agreed = await PrivacyNoticeDialog.show(context);
+        if (!mounted) return;
+        if (agreed) {
+          setState(() => _isPrivacyAgreed = true);
+        } else {
+          Navigator.pop(context);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('You must agree to the Data Privacy Notice to create an account.'),
+              backgroundColor: Colors.redAccent,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      });
+    }
+  }
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
@@ -43,6 +70,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
+    if (!_isPrivacyAgreed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please agree to the Data Privacy Notice to register.'),
+          backgroundColor: Colors.red,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      final agreed = await PrivacyNoticeDialog.show(context);
+      if (agreed && mounted) {
+        setState(() => _isPrivacyAgreed = true);
+      }
+      return;
+    }
+
     setState(() {
       _isLoading = true;
     });
@@ -61,6 +103,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
         'isVisible': true,
         'role': 'student',
         'school': 'Trimex Colleges - CS Student',
+        'privacyConsentAccepted': true,
+        'privacyConsentDate': FieldValue.serverTimestamp(),
+        'privacyActLaw': 'Republic Act No. 10173 (DPA 2012)',
         'createdAt': FieldValue.serverTimestamp(),
       });
 
@@ -294,7 +339,65 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     }).toList(),
                   ),
 
-                  const SizedBox(height: 40),
+                  // Data Privacy Notice Agreement Checkbox Card
+                  Container(
+                    margin: const EdgeInsets.only(top: 24, bottom: 20),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: inputBgColor,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: _isPrivacyAgreed
+                            ? primaryPurple.withValues(alpha: 0.3)
+                            : Colors.redAccent.withValues(alpha: 0.3),
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Checkbox(
+                          value: _isPrivacyAgreed,
+                          activeColor: primaryPurple,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+                          onChanged: (val) {
+                            setState(() => _isPrivacyAgreed = val ?? false);
+                          },
+                        ),
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: () async {
+                              final agreed = await PrivacyNoticeDialog.show(context);
+                              if (agreed && mounted) {
+                                setState(() => _isPrivacyAgreed = true);
+                              }
+                            },
+                            child: RichText(
+                              text: TextSpan(
+                                text: 'I agree to the ',
+                                style: TextStyle(fontSize: 13, color: textColor),
+                                children: [
+                                  TextSpan(
+                                    text: 'Data Privacy Notice',
+                                    style: TextStyle(
+                                      color: primaryPurple,
+                                      fontWeight: FontWeight.bold,
+                                      decoration: TextDecoration.underline,
+                                    ),
+                                  ),
+                                  const TextSpan(text: ' under Republic Act No. 10173.'),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          icon: Icon(Icons.info_outline_rounded, color: secondaryPurple, size: 20),
+                          tooltip: 'Read Privacy Notice',
+                          onPressed: () => PrivacyNoticeDialog.show(context, showActionButtons: false),
+                        ),
+                      ],
+                    ),
+                  ),
 
                   SizedBox(
                     width: double.infinity,

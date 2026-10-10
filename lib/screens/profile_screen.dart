@@ -105,27 +105,71 @@ class _ProfileScreenState extends State<ProfileScreen> {
         padding: const EdgeInsets.all(24.0),
         child: Column(
           children: [
-            // Avatar
-            Container(
-              width: 120,
-              height: 120,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: primaryPurple, width: 4),
-                color: inputBgColor,
-              ),
-              child: ClipOval(
-                child: _photoUrl != null
-                    ? Image.network(_photoUrl!, fit: BoxFit.cover, width: 120, height: 120)
-                    : Center(
-                        child: Text(
-                          _name.substring(0, 2).toUpperCase(),
-                          style: TextStyle(fontSize: 40, fontWeight: FontWeight.bold, color: primaryPurple),
-                        ),
+            // Avatar with camera badge
+            GestureDetector(
+              onTap: () async {
+                final result = await Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const EditProfileScreen()),
+                );
+                if (result == true) {
+                  setState(() => _isLoading = true);
+                  _fetchUserData();
+                }
+              },
+              child: Stack(
+                children: [
+                  Container(
+                    width: 120,
+                    height: 120,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: primaryPurple, width: 4),
+                      color: inputBgColor,
+                    ),
+                    child: ClipOval(
+                      child: _photoUrl != null && _photoUrl!.isNotEmpty
+                          ? Image.network(
+                              _photoUrl!,
+                              fit: BoxFit.cover,
+                              width: 120,
+                              height: 120,
+                              errorBuilder: (_, __, _) => Center(
+                                child: Text(
+                                  _name.length >= 2 ? _name.substring(0, 2).toUpperCase() : '??',
+                                  style: TextStyle(fontSize: 40, fontWeight: FontWeight.bold, color: primaryPurple),
+                                ),
+                              ),
+                            )
+                          : Center(
+                              child: Text(
+                                _name.length >= 2 ? _name.substring(0, 2).toUpperCase() : '??',
+                                style: TextStyle(fontSize: 40, fontWeight: FontWeight.bold, color: primaryPurple),
+                              ),
+                            ),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 0,
+                    right: 0,
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: primaryPurple,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2.5),
+                        boxShadow: const [
+                          BoxShadow(color: Colors.black26, blurRadius: 4),
+                        ],
                       ),
+                      child: const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 18),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             Text(_name, style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: textColor)),
             const SizedBox(height: 6),
             Text(_school, style: TextStyle(fontSize: 14, color: secondaryPurple)),
@@ -215,7 +259,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     value: themeNotifier.value == ThemeMode.dark,
                     onChanged: (isDark) {
                       setState(() {
-                        themeNotifier.value = isDark ? ThemeMode.dark : ThemeMode.light;
+                        updateThemeMode(isDark ? ThemeMode.dark : ThemeMode.light);
                       });
                     },
                     activeThumbColor: primaryPurple,
@@ -276,6 +320,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   );
                   if (confirm == true) {
+                    final currentUser = FirebaseAuth.instance.currentUser;
+                    if (currentUser != null) {
+                      try {
+                        await FirebaseFirestore.instance
+                            .collection('users')
+                            .doc(currentUser.uid)
+                            .update({
+                          'isVisible': false,
+                          'lastActive': FieldValue.serverTimestamp(),
+                        });
+                      } catch (e) {
+                        debugPrint('Error hiding user on logout: $e');
+                      }
+                    }
                     await FirebaseAuth.instance.signOut();
                     nav.pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginScreen()), (r) => false);
                   }

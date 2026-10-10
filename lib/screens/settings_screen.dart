@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../widgets/privacy_notice_dialog.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -256,6 +257,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     textColor,
                   ),
                 ],
+              ),
+            ),
+            const SizedBox(height: 28),
+
+            // ---- PRIVACY & LEGAL ----
+            _sectionHeader('Privacy & Legal', Icons.shield_outlined, textColor),
+            const SizedBox(height: 8),
+            Container(
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                leading: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: primaryPurple.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(Icons.privacy_tip_outlined, color: primaryPurple, size: 22),
+                ),
+                title: Text(
+                  'Data Privacy Notice (RA 10173)',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: textColor),
+                ),
+                subtitle: Text(
+                  'View how your data & location are protected',
+                  style: TextStyle(fontSize: 12, color: secondaryPurple),
+                ),
+                trailing: Icon(Icons.arrow_forward_ios_rounded, size: 16, color: secondaryPurple),
+                onTap: () => PrivacyNoticeDialog.show(context, showActionButtons: false),
               ),
             ),
             const SizedBox(height: 36),

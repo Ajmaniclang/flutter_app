@@ -418,7 +418,7 @@ class InboxScreen extends StatelessWidget {
                 context,
                 MaterialPageRoute(
                   builder: (_) =>
-                      ChatScreen(chatId: chatId, partnerName: otherName),
+                      ChatScreen(chatId: chatId, partnerName: otherName, partnerUid: otherUid),
                 ),
               );
             },

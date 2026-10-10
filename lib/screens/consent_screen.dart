@@ -2,10 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+/// ============================================================================
+/// CONSENT SCREEN (Objective 3: Mutual Consent Matching Gate)
+/// ============================================================================
+/// Purpose:
+/// Enforces the mutual consent protocol. In-app messaging is locked until the
+/// recipient explicitly confirms and accepts the sender's interest request.
+/// ============================================================================
 class ConsentScreen extends StatelessWidget {
+  // Unique Firestore ID of the request document in the 'requests' collection
   final String requestId;
+  // UID of the student who sent the request
   final String senderId;
+  // Display name of the student who sent the request
   final String senderName;
+  // List of interests shared between both students
   final List<String> sharedInterests;
 
   const ConsentScreen({
@@ -16,21 +27,25 @@ class ConsentScreen extends StatelessWidget {
     required this.sharedInterests,
   });
 
+  // App Theme Branding Colors
   final Color primaryPurple = const Color(0xFF5A4FCF);
   final Color secondaryPurple = const Color(0xFF8E86E3);
   final Color textColor = const Color(0xFF352A85);
 
+  /// Handles accepting or declining the connection request
   Future<void> _handleResponse(BuildContext context, String status) async {
     try {
       final user = FirebaseAuth.instance.currentUser;
 
+      // 1. Update the request status in Firestore ('accepted' or 'declined')
       await FirebaseFirestore.instance
           .collection('requests')
           .doc(requestId)
           .update({'status': status});
 
+      // 2. If accepted, unlock chat by creating a shared conversation document
       if (status == 'accepted' && user != null) {
-        // Create a new chat document
+        // Create new chat room in the 'chats' collection with mutual participants
         await FirebaseFirestore.instance.collection('chats').add({
           'participants': [user.uid, senderId],
           'participantNames': {
@@ -47,6 +62,7 @@ class ConsentScreen extends StatelessWidget {
         );
       }
 
+      // Close the consent screen after handling response
       if (!context.mounted) return;
       Navigator.pop(context);
     } catch (e) {
@@ -78,35 +94,37 @@ class ConsentScreen extends StatelessWidget {
         child: Column(
           children: [
             const SizedBox(height: 20),
-            // Avatar
+            // Circular Avatar Placeholder with Sender Initials
             Container(
               width: 140,
               height: 140,
               decoration: BoxDecoration(
                 color: const Color(0xFFF3F2FA),
                 shape: BoxShape.circle,
-                border: Border.all(color: primaryPurple.withOpacity(0.1), width: 4),
+                border: Border.all(color: primaryPurple.withValues(alpha: 0.1), width: 4),
               ),
               child: Center(
                 child: Text(
-                  senderName.substring(0, 2).toUpperCase(),
+                  senderName.isNotEmpty ? senderName.substring(0, 2).toUpperCase() : '??',
                   style: TextStyle(fontSize: 48, fontWeight: FontWeight.bold, color: primaryPurple),
                 ),
               ),
             ),
             const SizedBox(height: 24),
+            // Sender's Name
             Text(
               senderName,
               style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: textColor),
             ),
             const SizedBox(height: 8),
+            // Proximity indicator
             Text(
-              '42 meters away', // Simulated distance from mockup
+              'Nearby on Campus',
               style: TextStyle(fontSize: 16, color: secondaryPurple),
             ),
             const SizedBox(height: 48),
 
-            // Shared Interests
+            // Section: Display Shared Interest Tags
             Align(
               alignment: Alignment.centerLeft,
               child: Text(
@@ -135,14 +153,15 @@ class ConsentScreen extends StatelessWidget {
 
             const Spacer(),
             
+            // Privacy and Mutual Consent Notice
             Text(
               'Chat unlocks only when both of you accept. Your decision stays private either way.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: secondaryPurple.withOpacity(0.8), fontSize: 13),
+              style: TextStyle(color: secondaryPurple.withValues(alpha: 0.8), fontSize: 13),
             ),
             const SizedBox(height: 32),
 
-            // Actions
+            // Button 1: Accept Request (Unlocks Chat)
             SizedBox(
               width: double.infinity,
               height: 56,
@@ -160,6 +179,8 @@ class ConsentScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
+
+            // Button 2: Decline Request (Closes without unlocking chat)
             SizedBox(
               width: double.infinity,
               height: 56,
